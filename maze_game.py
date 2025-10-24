@@ -1,10 +1,12 @@
 # maze_game.py
 import pygame, random, sys
 from blink_detector import BlinkDetector
+import heapq
+import time
 
 pygame.init()
-WIDTH, HEIGHT = 800, 600
-CELL_SIZE = 40
+WIDTH, HEIGHT = 1000, 600
+CELL_SIZE = 30
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Don't Blink!")
 clock = pygame.time.Clock()
@@ -14,23 +16,38 @@ BLACK, WHITE, RED, GREEN, BLUE, GOLD = (0,0,0), (255,255,255), (255,0,0), (0,255
 
 # Maze map (1=wall, 0=path)
 maze = [
-    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,1],
-    [1,0,1,1,1,1,0,1,0,1,0,1,0,1,1,1,1,1,0,1],
-    [1,0,0,0,0,1,0,1,0,1,0,0,0,1,0,0,0,1,0,1],
-    [1,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,0,1],
-    [1,0,0,1,0,0,0,0,0,0,0,1,0,1,0,1,0,0,0,1],
-    [1,0,1,1,1,1,1,1,1,1,0,1,0,1,0,1,1,1,0,1],
-    [1,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+    [1,0,1,1,1,0,0,1,0,1,0,1,0,1,1,0,1,1,0,0,1,0,1,0,1,0,1,1,0,1],
+    [1,0,0,0,0,1,0,1,0,1,0,0,0,0,0,0,0,1,0,0,0,1,0,1,0,0,0,1,0,1],
+    [1,1,1,0,0,1,0,1,0,1,1,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,1,0,1,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,1],
+    [1,0,1,1,1,1,1,0,1,1,0,1,0,1,0,1,1,1,1,1,1,1,0,1,0,1,0,1,0,1],
+    [1,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,1],
+    [1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,0,1],
+    [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,1,0,1],
+    [1,0,1,1,1,1,1,1,0,1,0,1,0,1,0,1,1,1,0,1,1,1,0,1,0,1,0,1,0,1],
+    [1,0,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,1,0,1,0,1,0,1,0,0,0,0,0,1],
+    [1,1,1,1,1,1,0,1,0,1,1,1,0,1,1,1,0,1,0,1,0,1,1,1,1,1,0,1,0,1],
+    [1,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,1,0,1],
+    [1,0,1,1,0,1,0,1,1,1,1,1,1,1,0,0,1,1,0,1,0,1,1,1,0,1,1,1,0,1],
+    [1,0,0,1,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,1],
+    [1,1,0,1,0,1,1,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,0,1],
+    [1,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,1],
+    [1,0,1,1,1,1,1,1,0,1,1,1,0,1,0,1,1,1,1,1,1,1,0,1,0,1,1,1,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
 ]
+
+
 
 rows, cols = len(maze), len(maze[0])
 player = [1, 1]
-killer = [7, 18]
-goal = [1, 18]  # Escape point
+killer = [18, 18]
+goal = [18, 28]  # Escape point
 
 detector = BlinkDetector()
+
+time.sleep(15)  # Allow camera to initialize
 
 font = pygame.font.SysFont("Arial", 32)
 big_font = pygame.font.SysFont("Arial", 64)
@@ -55,16 +72,67 @@ def draw_entities():
     pygame.draw.rect(screen, GREEN, (player[1]*CELL_SIZE, player[0]*CELL_SIZE, CELL_SIZE, CELL_SIZE))
     pygame.draw.rect(screen, RED, (killer[1]*CELL_SIZE, killer[0]*CELL_SIZE, CELL_SIZE, CELL_SIZE))
 
+def heuristic(a, b):
+    # Manhattan distance
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+
+def astar(maze, start, goal):
+    """A* pathfinding algorithm on a grid maze."""
+    rows, cols = len(maze), len(maze[0])
+    open_set = []
+    heapq.heappush(open_set, (0, start))
+    came_from = {}
+    g_score = {start: 0}
+    f_score = {start: heuristic(start, goal)}
+
+    while open_set:
+        _, current = heapq.heappop(open_set)
+
+        if current == goal:
+            # Reconstruct path
+            path = []
+            while current in came_from:
+                path.append(current)
+                current = came_from[current]
+            path.reverse()
+            return path
+
+        r, c = current
+        for dr, dc in [(1,0), (-1,0), (0,1), (0,-1)]:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and maze[nr][nc] == 0:
+                neighbor = (nr, nc)
+                tentative_g = g_score[current] + 1
+                if tentative_g < g_score.get(neighbor, float('inf')):
+                    came_from[neighbor] = current
+                    g_score[neighbor] = tentative_g
+                    f_score[neighbor] = tentative_g + heuristic(neighbor, goal)
+                    if neighbor not in [n for _, n in open_set]:
+                        heapq.heappush(open_set, (f_score[neighbor], neighbor))
+
+    return []  # No path found
+
+path_cache = []
+path_update_interval = 10  # frames between path recalculations
+frame_count = 0
+
 def move_killer():
-    # Simple chase logic
-    if killer[0] < player[0] and maze[killer[0]+1][killer[1]] == 0:
-        killer[0] += 1
-    elif killer[0] > player[0] and maze[killer[0]-1][killer[1]] == 0:
-        killer[0] -= 1
-    elif killer[1] < player[1] and maze[killer[0]][killer[1]+1] == 0:
-        killer[1] += 1
-    elif killer[1] > player[1] and maze[killer[0]][killer[1]-1] == 0:
-        killer[1] -= 1
+    global path_cache, frame_count
+    frame_count += 1
+
+    # Update path every N frames or when no path exists
+    if frame_count % path_update_interval == 0 or not path_cache:
+        path_cache = astar(maze, tuple(killer), tuple(player))
+
+        # If the path includes current position, skip it
+        if path_cache and path_cache[0] == tuple(killer):
+            path_cache = path_cache[1:]
+
+    if path_cache:
+        next_step = path_cache.pop(0)
+        killer[0], killer[1] = next_step
+
 
 def handle_input():
     keys = pygame.key.get_pressed()
@@ -78,6 +146,8 @@ def teleport_on_blink():
     if detector.get_blink():
         print("Blink detected! Teleporting player...")
         player[:] = get_random_free_cell()
+        # global path_cache  # Reset killer’s path
+        # path_cache.clear()
 
 def show_message(text, color):
     msg = big_font.render(text, True, color)
