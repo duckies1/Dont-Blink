@@ -4,6 +4,20 @@ import numpy as np
 import dlib
 import threading
 import time
+from pathlib import Path
+
+MODEL_PATH = str(Path(__file__).resolve().parent / "models" / "shape_predictor_68_face_landmarks.dat")
+EAR_THRESHOLD = 0.21  # eyes count as closed below this; raise it if blinks are missed
+
+def eye_aspect_ratio(landmarks):
+    """Eye height / eye width, averaged over both eyes. Independent of camera distance."""
+    def dist(a, b):
+        p, q = landmarks.part(a), landmarks.part(b)
+        return np.hypot(p.x - q.x, p.y - q.y)
+
+    left = (dist(37, 41) + dist(38, 40)) / (2 * dist(36, 39))
+    right = (dist(43, 47) + dist(44, 46)) / (2 * dist(42, 45))
+    return (left + right) / 2
 
 class BlinkDetector:
     def __init__(self):
@@ -12,19 +26,16 @@ class BlinkDetector:
 
         # Load models
         self.faceDetector = dlib.get_frontal_face_detector()
-        path = r"E:\Programming\DL\Dont Blink\models\shape_predictor_68_face_landmarks.dat"
-        self.landmarkDetector = dlib.shape_predictor(path)
+        self.landmarkDetector = dlib.shape_predictor(MODEL_PATH)
 
         # Start thread
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
-    def dist(self, p1, p2):
-        return np.sqrt((p1[0]-p2[0])**2 + (p1[1]-p2[1])**2)
-
     def _run(self):
         vid = cv2.VideoCapture(0)
         last_blink_time = 0
+        eyes_closed = False
         cooldown = 1.0  # seconds (so it doesn’t trigger multiple times per blink)
 
         while self.running:
@@ -36,18 +47,14 @@ class BlinkDetector:
             for faceRect in faceRects:
                 landmarks = self.landmarkDetector(frame, faceRect)
 
-                # Eye landmarks
-                pl1 = (landmarks.part(37).x, landmarks.part(37).y)
-                pl2 = (landmarks.part(41).x, landmarks.part(41).y)
-                pr1 = (landmarks.part(44).x, landmarks.part(44).y)
-                pr2 = (landmarks.part(46).x, landmarks.part(46).y)
+                closed = eye_aspect_ratio(landmarks) < EAR_THRESHOLD
 
-                # Blink condition (your tuned threshold)
-                if self.dist(pl1, pl2) < 5 or self.dist(pr1, pr2) < 5:
-                    if time.time() - last_blink_time > cooldown:
-                        self.blink_detected = True
-                        last_blink_time = time.time()
-                        print("Blink detected!")
+                # Trigger only when the eyes go from open to closed
+                if closed and not eyes_closed and time.time() - last_blink_time > cooldown:
+                    self.blink_detected = True
+                    last_blink_time = time.time()
+                    print("Blink detected!")
+                eyes_closed = closed
 
             # Optional small delay for CPU efficiency
             time.sleep(0.01)
