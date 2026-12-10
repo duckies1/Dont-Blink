@@ -59,6 +59,26 @@ def get_random_free_cell():
         if maze[r][c] == 0:
             return [r, c]
 
+GHOST_INTERVAL = 2.0  # seconds before the ghost moves
+
+def move_ghost():
+    """Pick where the next blink will send the player."""
+    global ghost, ghost_moved_at
+    ghost = get_random_free_cell()
+    while ghost == player:
+        ghost = get_random_free_cell()
+    ghost_moved_at = time.time()
+
+def update_ghost():
+    if time.time() - ghost_moved_at >= GHOST_INTERVAL:
+        move_ghost()
+
+def draw_ghost():
+    surface = pygame.Surface((CELL_SIZE, CELL_SIZE), pygame.SRCALPHA)
+    surface.fill((*GREEN, 80))
+    pygame.draw.rect(surface, (*GREEN, 180), surface.get_rect(), 2)
+    screen.blit(surface, (ghost[1]*CELL_SIZE, ghost[0]*CELL_SIZE))
+
 def draw_maze():
     for r in range(rows):
         for c in range(cols):
@@ -145,7 +165,8 @@ def handle_input():
 def teleport_on_blink():
     if detector.get_blink():
         print("Blink detected! Teleporting player...")
-        player[:] = get_random_free_cell()
+        player[:] = ghost
+        move_ghost()
         # global path_cache  # Reset killer’s path
         # path_cache.clear()
 
@@ -156,6 +177,8 @@ def show_message(text, color):
     pygame.display.flip()
     pygame.time.wait(3000)
 
+move_ghost()
+
 try:
     running = True
     while running:
@@ -164,6 +187,7 @@ try:
                 running = False
 
         handle_input()
+        update_ghost()
         teleport_on_blink()
         move_killer()
 
@@ -177,6 +201,7 @@ try:
 
         screen.fill(BLACK)
         draw_maze()
+        draw_ghost()
         draw_entities()
         pygame.display.flip()
         clock.tick(10)
